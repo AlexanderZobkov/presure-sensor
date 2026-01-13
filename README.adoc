@@ -1,0 +1,58 @@
+= LPS25H pressure sensor
+
+This repository provides a lightweight sensor-to-observability pipeline for the
+https://www.st.com/resource/en/datasheet/lps25h.pdf[LPS25H barometric pressure sensor].
+
+The project runs on a Raspberry Pi with the LPS25H sensor connected via **I²C**, periodically reading pressure measurements and converting them into time-series metrics. The collected data is forwarded to **Telegraf**, which acts as a local metrics agent on the Pi and writes the measurements into **InfluxDB**. The data can then be explored and visualized using **Grafana**.
+
+.High-level data flow
+[source]
+----
+LPS25H (I²C) → Raspberry Pi → Telegraf → InfluxDB → Grafana
+----
+
+== Steps to run the pipeline
+
+. Compile measurement reader
++
+[source,bash]
+----
+gcc LPS25HB.c -o LPS25HB
+----
++
+NOTE: Alternative approach to read measurements from the sensor: https://github.com/Pi4J/pi4j-drivers/blob/main/src/main/java/com/pi4j/drivers/sensor/environment/lps25h/Lps25hDriver.java
+. Start Grafana, InfluxDB and Telegraf
++
+[source,bash]
+----
+docker-compose up
+----
++
+. Start reading measurements and sending them to Telegraf
++
+--
+Finally, start the loop that:
+
+** Reads pressure from the sensor
+** Converts it from **hPa to mmHg**
+** Adds a timestamp
+** Sends the data to Telegraf over TCP
+--
++
+[source,bash]
+----
+while :; do
+  ./LPS25HB | awk '{print $4}' |   while read -r pressure_hpa; do
+    pressure_mmhg=$(awk -v p="$pressure_hpa" 'BEGIN { printf "%.3f", p * 0.750061683 }');
+    echo "{\"time\":\"$(date -u +'%Y-%m-%dT%H:%M:%S.%3NZ')\",\"pressure_mmhg\":$pressure_mmhg}";
+  done;
+  sleep 60;
+done | socat - TCP4:localhost:8094
+----
++
+[TIP]
+====
+You can adjust the `sleep 60` value to collect data more or less frequently.
+====
++
+. At this point, pressure measurements should start appearing in InfluxDB and become visible in Grafana.
