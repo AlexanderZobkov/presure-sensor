@@ -13,6 +13,10 @@ LPS25H (I²C) → Raspberry Pi → Telegraf → InfluxDB → Grafana
 
 == Steps to run the pipeline
 
+. Make sure that
+* https://www.raspberrypi.com/documentation/computers/configuration.html#i2c[I²C bus is enabled on your Pi]
+* I²C bus packages are installed: `libi2c-dev` and `i2c-tools`
+* `docker` and `socat` are installed
 . Compile measurement reader
 +
 [source,bash]
@@ -56,3 +60,13 @@ You can adjust the `sleep 60` value to collect data more or less frequently.
 ====
 +
 . At this point, pressure measurements should start appearing in InfluxDB and become visible in Grafana.
+. Let the system run for several hours (or even a few days).
+As data accumulates in InfluxDB, you should start seeing a pressure graph similar to the one below:
++
+image:grafana-dashboard-screenshot.png[]
++
+[TIP]
+====
+If you don’t want to build a dashboard from scratch, you can use the provided Grafana dashboard as a starting point:
+link:grafana-dashboard.json[]
+====
